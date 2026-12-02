@@ -28,7 +28,7 @@ layout(set = 1, binding = 0) uniform Ubo {
     float nearPlane;
     float farPlane;
     mat4 invProj;
-} ubo;
+} ubo; 
 
 vec3 reconstructPosition(vec2 uv, float z, mat4 invMat)
 {
@@ -52,15 +52,16 @@ vec3 decodeNormalOct(vec2 f)
 void main() {
     float depth = texture(sampler2D(depthRT, rtSampler1), inUV).r;
     vec2 normal_xy = texture(sampler2D(gBufferNormalSpecularRT, rtSampler1), inUV).rg;
+    
     vec3 normal = decodeNormalOct(normal_xy); // ALERT: Ensure this normal is in View Space!
-
+    
     vec3 fragPos = reconstructPosition(inUV, depth, ubo.invProj); // View Space Position
 
     ivec2 texDim = textureSize(sampler2D(gBufferNormalSpecularRT, rtSampler1), 0);
     ivec2 noiseDim = textureSize(sampler2D(ssaoNoise, rtSampler1), 0);
     vec2 noiseUV = inUV * vec2(texDim) / vec2(noiseDim);
     vec3 randomVec = normalize(texture(sampler2D(ssaoNoise, rtSampler1), noiseUV).xyz * 2.0 - 1.0);
-
+    
     vec3 tangent = normalize(randomVec - normal * dot(randomVec, normal));
     vec3 bitangent = cross(normal, tangent);
     mat3 TBN = mat3(tangent, bitangent, normal);
@@ -71,20 +72,21 @@ void main() {
     for (int i = 0; i < SSAO_KERNEL_SIZE; i++) {
         vec3 kernelSample = ssaoData.ssaoKernels[i].xyz;
         vec3 samplePos = fragPos + (TBN * kernelSample) * SSAO_RADIUS;
-
+        
         vec4 offset = ubo.projection * vec4(samplePos, 1.0);
         offset.xyz /= offset.w;
         offset.x = offset.x * 0.5 + 0.5;
-        offset.y = -offset.y * 0.5 + 0.5;
+        offset.y = -offset.y * 0.5 + 0.5; 
 
         float sampledDepth = texture(sampler2D(depthRT, rtSampler1), offset.xy).r;
         vec3 sampledPos = reconstructPosition(offset.xy, sampledDepth, ubo.invProj);
-
+        
         // Deeper step being more negative on the screen
         float rangeCheck = smoothstep(1.0, 0.0, abs(fragPos.z - sampledPos.z) / SSAO_RADIUS);
         occlusion += (sampledPos.z >= samplePos.z + bias ? 1.0 : 0.0) * rangeCheck;
     }
-
+    
     // Scale output normally (remove the 0.05 multiplier)
     outOcclusion = 1.0 - (occlusion / float(SSAO_KERNEL_SIZE));
 }
+
